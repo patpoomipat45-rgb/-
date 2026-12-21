@@ -1,0 +1,478 @@
+-- The Pran Floating Cyberpunk UI (Carbon Black / Neon Green & Bright Orange)
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local LocalPlayer = Players.LocalPlayer
+
+if CoreGui:FindFirstChild("PranFloatingCyberUI") then
+    CoreGui.PranFloatingCyberUI:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PranFloatingCyberUI"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- Palette
+local BG_CARBON = Color3.fromRGB(10, 12, 15)
+local BG_PANEL  = Color3.fromRGB(18, 21, 27)
+local BG_BTN    = Color3.fromRGB(26, 30, 38)
+local NEON_GRN  = Color3.fromRGB(0, 255, 136)
+local NEON_ORG  = Color3.fromRGB(255, 122, 0)
+local TEXT_MAIN = Color3.fromRGB(240, 245, 250)
+local TEXT_DIM  = Color3.fromRGB(145, 155, 170)
+
+-- Config
+local Config = {
+    WalkSpeed = 28,
+    JumpPower = 75,
+    AuraRange = 25,
+    ChopRange = 22,
+    SpeedOn = false,
+    JumpOn = false,
+    InfStamina = false,
+    KillAura = false,
+    AutoChop = false,
+    GhostESP = false
+}
+
+-- Helper: ลากย้ายหน้าต่าง/ปุ่มลอยได้ลื่นทั้งทัชสกรีนและเมาส์
+local function makeDraggable(guiObject, dragHandle)
+    dragHandle = dragHandle or guiObject
+    local dragging = false
+    local dragInput, dragStart, startPos
+
+    dragHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = guiObject.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    dragHandle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            guiObject.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+-- 1. ปุ่มลอยเปิด-ปิด UI (มุมซ้ายบน ลากย้ายได้)
+local FloatBtn = Instance.new("TextButton")
+FloatBtn.Name = "FloatToggle"
+FloatBtn.Parent = ScreenGui
+FloatBtn.Size = UDim2.new(0, 54, 0, 54)
+FloatBtn.Position = UDim2.new(0, 14, 0.25, 0)
+FloatBtn.BackgroundColor3 = BG_CARBON
+FloatBtn.Text = "⚡\nHUB"
+FloatBtn.TextColor3 = NEON_GRN
+FloatBtn.TextSize = 12
+FloatBtn.Font = Enum.Font.GothamBlack
+FloatBtn.AutoButtonColor = false
+Instance.new("UICorner", FloatBtn).CornerRadius = UDim.new(1, 0)
+
+local FloatStroke = Instance.new("UIStroke", FloatBtn)
+FloatStroke.Color = NEON_ORG
+FloatStroke.Thickness = 2.2
+
+-- 2. หน้าต่างลอยหลัก (Cyberpunk Floating Window)
+local Window = Instance.new("Frame")
+Window.Name = "FloatingWindow"
+Window.Parent = ScreenGui
+Window.Size = UDim2.new(0, 304, 0, 412)
+Window.Position = UDim2.new(0.5, -152, 0.5, -206)
+Window.BackgroundColor3 = BG_CARBON
+Window.BackgroundTransparency = 0.04
+Window.Visible = false
+Window.ClipsDescendants = true
+Instance.new("UICorner", Window).CornerRadius = UDim.new(0, 14)
+
+local WinStroke = Instance.new("UIStroke", Window)
+WinStroke.Color = NEON_GRN
+WinStroke.Thickness = 1.8
+
+-- แถบหัวหน้าต่าง (ใช้ลาก)
+local TopBar = Instance.new("Frame", Window)
+TopBar.Size = UDim2.new(1, 0, 0, 48)
+TopBar.BackgroundColor3 = BG_PANEL
+TopBar.BorderSizePixel = 0
+
+local AccentLine = Instance.new("Frame", TopBar)
+AccentLine.Size = UDim2.new(1, 0, 0, 2)
+AccentLine.Position = UDim2.new(0, 0, 1, -2)
+AccentLine.BackgroundColor3 = NEON_ORG
+AccentLine.BorderSizePixel = 0
+
+local TitleLbl = Instance.new("TextLabel", TopBar)
+TitleLbl.Size = UDim2.new(1, -110, 1, 0)
+TitleLbl.Position = UDim2.new(0, 14, 0, 0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "THE PRAN // CYBER OS"
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.TextColor3 = NEON_GRN
+TitleLbl.TextSize = 13
+TitleLbl.Font = Enum.Font.GothamBlack
+
+local SubLbl = Instance.new("TextLabel", TopBar)
+SubLbl.Size = UDim2.new(1, -110, 0, 14)
+SubLbl.Position = UDim2.new(0, 14, 0, 28)
+SubLbl.BackgroundTransparency = 1
+SubLbl.Text = "FLOATING MODULE v3.2"
+SubLbl.TextXAlignment = Enum.TextXAlignment.Left
+SubLbl.TextColor3 = NEON_ORG
+SubLbl.TextSize = 9
+SubLbl.Font = Enum.Font.GothamBold
+
+-- ปุ่มย่อ (-) และ ปุ่มปิด (X) บนหน้าต่างลอย
+local MinBtn = Instance.new("TextButton", TopBar)
+MinBtn.Size = UDim2.new(0, 30, 0, 30)
+MinBtn.Position = UDim2.new(1, -74, 0.5, -15)
+MinBtn.BackgroundColor3 = BG_BTN
+MinBtn.Text = "—"
+MinBtn.TextColor3 = TEXT_MAIN
+MinBtn.TextSize = 14
+MinBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 8)
+
+local CloseBtn = Instance.new("TextButton", TopBar)
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -38, 0.5, -15)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(48, 18, 16)
+CloseBtn.Text = "×"
+CloseBtn.TextColor3 = NEON_ORG
+CloseBtn.TextSize = 18
+CloseBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
+
+makeDraggable(FloatBtn)
+makeDraggable(Window, TopBar)
+
+local minimized = false
+local function setWindowVisible(state)
+    Window.Visible = state
+    if state then
+        minimized = false
+        Window.Size = UDim2.new(0, 304, 0, 412)
+        FloatStroke.Color = NEON_GRN
+    else
+        FloatStroke.Color = NEON_ORG
+    end
+end
+
+FloatBtn.MouseButton1Click:Connect(function()
+    setWindowVisible(not Window.Visible)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    setWindowVisible(false)
+end)
+
+-- Content Area
+local Scroll = Instance.new("ScrollingFrame", Window)
+Scroll.Size = UDim2.new(1, -18, 1, -60)
+Scroll.Position = UDim2.new(0, 9, 0, 54)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 650)
+Scroll.ScrollBarThickness = 3
+Scroll.ScrollBarImageColor3 = NEON_GRN
+
+local Layout = Instance.new("UIListLayout", Scroll)
+Layout.Padding = UDim.new(0, 8)
+
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        Scroll.Visible = false
+        Window.Size = UDim2.new(0, 304, 0, 48)
+        MinBtn.Text = "+"
+    else
+        Scroll.Visible = true
+        Window.Size = UDim2.new(0, 304, 0, 412)
+        MinBtn.Text = "—"
+    end
+end)
+
+local function addSection(text)
+    local lbl = Instance.new("TextLabel", Scroll)
+    lbl.Size = UDim2.new(1, 0, 0, 20)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "▸ " .. text
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextColor3 = TEXT_DIM
+    lbl.TextSize = 10
+    lbl.Font = Enum.Font.GothamBold
+end
+
+local function addToggle(label, key)
+    local card = Instance.new("TextButton", Scroll)
+    card.Size = UDim2.new(1, 0, 0, 38)
+    card.BackgroundColor3 = BG_PANEL
+    card.Text = ""
+    card.AutoButtonColor = false
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+    local stroke = Instance.new("UIStroke", card)
+    stroke.Color = Color3.fromRGB(40, 46, 56)
+    stroke.Thickness = 1.2
+
+    local nameLbl = Instance.new("TextLabel", card)
+    nameLbl.Size = UDim2.new(1, -78, 1, 0)
+    nameLbl.Position = UDim2.new(0, 12, 0, 0)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Text = label
+    nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+    nameLbl.TextColor3 = TEXT_MAIN
+    nameLbl.TextSize = 12
+    nameLbl.Font = Enum.Font.GothamSemibold
+
+    local pill = Instance.new("Frame", card)
+    pill.Size = UDim2.new(0, 52, 0, 22)
+    pill.Position = UDim2.new(1, -62, 0.5, -11)
+    pill.BackgroundColor3 = BG_BTN
+    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+    local stateLbl = Instance.new("TextLabel", pill)
+    stateLbl.Size = UDim2.new(1, 0, 1, 0)
+    stateLbl.BackgroundTransparency = 1
+    stateLbl.Text = "OFF"
+    stateLbl.TextColor3 = TEXT_DIM
+    stateLbl.TextSize = 10
+    stateLbl.Font = Enum.Font.GothamBlack
+
+    card.MouseButton1Click:Connect(function()
+        Config[key] = not Config[key]
+        local on = Config[key]
+        stroke.Color = on and NEON_GRN or Color3.fromRGB(40, 46, 56)
+        pill.BackgroundColor3 = on and NEON_ORG or BG_BTN
+        stateLbl.Text = on and "ON" or "OFF"
+        stateLbl.TextColor3 = on and BG_CARBON or TEXT_DIM
+    end)
+end
+
+local function addStepper(label, key, minVal, maxVal, step)
+    local row = Instance.new("Frame", Scroll)
+    row.Size = UDim2.new(1, 0, 0, 38)
+    row.BackgroundColor3 = BG_PANEL
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 10)
+
+    local minus = Instance.new("TextButton", row)
+    minus.Size = UDim2.new(0, 44, 1, -8)
+    minus.Position = UDim2.new(0, 4, 0, 4)
+    minus.BackgroundColor3 = BG_BTN
+    minus.Text = "-"
+    minus.TextColor3 = NEON_ORG
+    minus.TextSize = 16
+    minus.Font = Enum.Font.GothamBlack
+    Instance.new("UICorner", minus).CornerRadius = UDim.new(0, 7)
+
+    local valLbl = Instance.new("TextLabel", row)
+    valLbl.Size = UDim2.new(1, -104, 1, 0)
+    valLbl.Position = UDim2.new(0, 52, 0, 0)
+    valLbl.BackgroundTransparency = 1
+    valLbl.Text = label .. " : " .. tostring(Config[key])
+    valLbl.TextColor3 = NEON_GRN
+    valLbl.TextSize = 11
+    valLbl.Font = Enum.Font.GothamBold
+
+    local plus = Instance.new("TextButton", row)
+    plus.Size = UDim2.new(0, 44, 1, -8)
+    plus.Position = UDim2.new(1, -48, 0, 4)
+    plus.BackgroundColor3 = BG_BTN
+    plus.Text = "+"
+    plus.TextColor3 = NEON_GRN
+    plus.TextSize = 16
+    plus.Font = Enum.Font.GothamBlack
+    Instance.new("UICorner", plus).CornerRadius = UDim.new(0, 7)
+
+    local function shift(d)
+        Config[key] = math.clamp(Config[key] + d, minVal, maxVal)
+        valLbl.Text = label .. " : " .. tostring(Config[key])
+    end
+
+    minus.MouseButton1Click:Connect(function() shift(-step) end)
+    plus.MouseButton1Click:Connect(function() shift(step) end)
+end
+
+-- Build UI
+addSection("RADAR & VISUAL")
+addToggle("👻 ESP ผี (ทะลุ + ระยะ)", "GhostESP")
+
+addSection("MOVEMENT & STAMINA")
+addToggle("⚡ ปรับความเร็ววิ่ง", "SpeedOn")
+addStepper("SPEED", "WalkSpeed", 16, 120, 4)
+addToggle("🦘 กระโดดสูง", "JumpOn")
+addStepper("JUMP", "JumpPower", 50, 220, 10)
+addToggle("🏃 วิ่งไม่จำกัด", "InfStamina")
+
+addSection("COMBAT & FARM")
+addToggle("⚔️ Kill Aura", "KillAura")
+addStepper("AURA RANGE", "AuraRange", 8, 80, 5)
+addToggle("🪓 Auto ตัดไม้", "AutoChop")
+addStepper("CHOP RANGE", "ChopRange", 8, 60, 4)
+
+-- Core Logic
+local function isGhostModel(model)
+    if not model:IsA("Model") or model == LocalPlayer.Character then return false end
+    if Players:GetPlayerFromCharacter(model) then return false end
+    local hum = model:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health > 0 then return true end
+    local n = model.Name:lower()
+    return n:find("ghost") or n:find("phi") or n:find("pran") or n:find("monster") or n:find("entity") or n:find("ผี") or n:find("พราย")
+end
+
+local function clearESP()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj.Name == "PranGhostHL" or obj.Name == "PranGhostTag" then
+            pcall(function() obj:Destroy() end)
+        end
+    end
+end
+
+local function getEquippedTool()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    for _, v in ipairs(char:GetChildren()) do
+        if v:IsA("Tool") then return v end
+    end
+    return nil
+end
+
+task.spawn(function()
+    while task.wait(0.45) do
+        if not Config.GhostESP then
+            clearESP()
+            continue
+        end
+        local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        for _, model in ipairs(Workspace:GetDescendants()) do
+            if isGhostModel(model) then
+                local headOrRoot = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model:FindFirstChildWhichIsA("BasePart")
+                if headOrRoot then
+                    if not model:FindFirstChild("PranGhostHL") then
+                        local hl = Instance.new("Highlight", model)
+                        hl.Name = "PranGhostHL"
+                        hl.FillColor = NEON_ORG
+                        hl.OutlineColor = NEON_GRN
+                        hl.FillTransparency = 0.35
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    end
+                    local tag = headOrRoot:FindFirstChild("PranGhostTag")
+                    if not tag then
+                        tag = Instance.new("BillboardGui", headOrRoot)
+                        tag.Name = "PranGhostTag"
+                        tag.Size = UDim2.new(0, 144, 0, 32)
+                        tag.StudsOffset = Vector3.new(0, 3.2, 0)
+                        tag.AlwaysOnTop = true
+
+                        local lbl = Instance.new("TextLabel", tag)
+                        lbl.Name = "Label"
+                        lbl.Size = UDim2.new(1, 0, 1, 0)
+                        lbl.BackgroundColor3 = BG_CARBON
+                        lbl.BackgroundTransparency = 0.25
+                        lbl.TextColor3 = NEON_ORG
+                        lbl.TextScaled = true
+                        lbl.Font = Enum.Font.GothamBlack
+                        Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
+                    end
+                    local dist = root and math.floor((headOrRoot.Position - root.Position).Magnitude) or 0
+                    tag.Label.Text = "👻 " .. model.Name .. " [" .. dist .. "m]"
+                end
+            end
+        end
+    end
+end)
+
+RunService.Heartbeat:Connect(function()
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        if Config.SpeedOn then hum.WalkSpeed = Config.WalkSpeed end
+        if Config.JumpOn then
+            hum.UseJumpPower = true
+            hum.JumpPower = Config.JumpPower
+        end
+    end
+    if Config.InfStamina then
+        for _, container in ipairs({LocalPlayer, char}) do
+            if container then
+                for _, val in ipairs(container:GetDescendants()) do
+                    if val:IsA("NumberValue") or val:IsA("IntValue") then
+                        local n = val.Name:lower()
+                        if n:find("stamina") or n:find("energy") or n:find("sprint") then
+                            pcall(function() val.Value = 100 end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.22) do
+        if not Config.KillAura then continue end
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then continue end
+        local tool = getEquippedTool()
+        local hitAny = false
+        for _, model in ipairs(Workspace:GetDescendants()) do
+            if isGhostModel(model) then
+                local part = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Head")
+                if part and (part.Position - root.Position).Magnitude <= Config.AuraRange then
+                    hitAny = true
+                    for _, d in ipairs(model:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") then pcall(function() fireproximityprompt(d) end) end
+                    end
+                end
+            end
+        end
+        if hitAny and tool then pcall(function() tool:Activate() end) end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.35) do
+        if not Config.AutoChop then continue end
+        local char = LocalPlayer.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then continue end
+        local tool = getEquippedTool()
+        local foundTree = false
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("ProximityPrompt") or obj:IsA("ClickDetector") then
+                local parent = obj.Parent
+                local pPos = parent and (parent:IsA("BasePart") and parent.Position or (parent:IsA("Model") and parent:GetPivot().Position))
+                local fullName = ((parent and parent.Name or "") .. " " .. obj.ActionText .. " " .. obj.ObjectText):lower()
+                if pPos and (pPos - root.Position).Magnitude <= Config.ChopRange then
+                    if fullName:find("tree") or fullName:find("wood") or fullName:find("log") or fullName:find("chop") or fullName:find("ไม้") or fullName:find("ตัด") then
+                        foundTree = true
+                        if obj:IsA("ProximityPrompt") then pcall(function() fireproximityprompt(obj) end)
+                        else pcall(function() fireclickdetector(obj) end) end
+                    end
+                end
+            end
+        end
+        if foundTree and tool then pcall(function() tool:Activate() end) end
+    end
+end)
